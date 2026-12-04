@@ -1,0 +1,30 @@
+name: 인스타 토큰 갱신
+
+# 인스타 장기 토큰은 60일이면 만료된다. 매주 월요일에 새 토큰으로 바꿔 저장소 Secret을 덮어쓴다.
+# 저장소 Secret에 GH_PAT (이 저장소의 Secrets 읽기/쓰기 권한이 있는 fine-grained 토큰)이 필요하다.
+on:
+  schedule:
+    - cron: "0 1 * * 1"  # 매주 월요일 한국 10:00
+  workflow_dispatch:
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 토큰 갱신
+        env:
+          INSTAGRAM_TOKEN: ${{ secrets.INSTAGRAM_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          set -euo pipefail
+          resp=$(curl -sS --get "https://graph.instagram.com/refresh_access_token" \
+            --data-urlencode "grant_type=ig_refresh_token" \
+            --data-urlencode "access_token=${INSTAGRAM_TOKEN}")
+          new=$(echo "$resp" | jq -r '.access_token // empty')
+          if [ -z "$new" ]; then
+            echo "갱신 실패: $(echo "$resp" | jq -c '.error.message // .')"
+            exit 1
+          fi
+          echo "::add-mask::$new"
+          gh secret set INSTAGRAM_TOKEN --body "$new" --repo "$GITHUB_REPOSITORY"
+          echo "새 토큰 저장 완료 (유효기간 $(echo "$resp" | jq -r '.expires_in')초)"
