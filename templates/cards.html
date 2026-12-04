@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>카드 미리보기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #777; display: flex; flex-wrap: wrap; justify-content: center; gap: 40px; padding: 40px 0;
+         font-family: "Pretendard", "Noto Sans CJK KR", "Malgun Gothic", sans-serif; }
+  body.render { background: transparent; padding: 0; gap: 0; display: block; }
+
+  .card { width: 1080px; height: 1350px; position: relative; overflow: hidden; background: #3a2a1d; }
+  .bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
+  .bg.empty { background: radial-gradient(circle at 30% 30%, #c9772f, #6b3a17 55%, #2b1a0e); }
+
+  /* 하단 점선 + 계정명 워터마크 */
+  .mark { position: absolute; left: 0; right: 0; bottom: 58px; display: flex; align-items: center; justify-content: center;
+          gap: 22px; color: rgba(255,255,255,.78); font-size: 27px; font-weight: 500; letter-spacing: .5px; }
+  .mark::before, .mark::after { content: ""; width: 250px; border-top: 3px dotted rgba(255,255,255,.55); }
+
+  /* 1장: 사진 + 큰 제목 */
+  .cover .shade { position: absolute; inset: 0;
+                  background: linear-gradient(to bottom, rgba(0,0,0,0) 45%, rgba(0,0,0,.35) 65%, rgba(0,0,0,.72) 100%); }
+  .cover h1 { position: absolute; left: 76px; right: 76px; bottom: 150px; color: #fff; font-weight: 800;
+              font-size: 108px; line-height: 1.22; letter-spacing: -2px; text-shadow: 0 3px 18px rgba(0,0,0,.35);
+              word-break: keep-all; }
+  .cover h1 span { display: block; }
+
+  /* 2장: 흐린 사진 + 메모지 */
+  .memo-slide .bg { filter: blur(16px) brightness(.82); transform: scale(1.12); }
+  .memo { position: absolute; left: 50%; top: 50%; width: 900px; padding: 92px 64px 74px;
+          background: #FFFEF8; border-radius: 16px; box-shadow: 0 18px 50px rgba(0,0,0,.35);
+          font-family: "Gaegu", "Nanum Pen Script", cursive; color: #2b2b2b; }
+  .tape { position: absolute; top: -34px; left: 50%; width: 250px; height: 76px; transform: translateX(-50%) rotate(-3deg);
+          opacity: .92; border-radius: 4px;
+          background-image: radial-gradient(rgba(255,255,255,.85) 4px, transparent 5px); background-size: 26px 26px; }
+  .memo p { font-size: 50px; font-weight: 700; line-height: 1.45; margin: 10px 0; word-break: keep-all; }
+  .memo .period { text-align: center; font-size: 56px; margin-bottom: 22px; }
+  .memo mark { background: linear-gradient(transparent 52%, #FFF06A 52%, #FFF06A 92%, transparent 92%); color: inherit; padding: 0 4px; }
+  .memo .warn { color: #4a4a4a; }
+  .memo .follow { margin-top: 18px; font-size: 46px; }
+  .sticker { position: absolute; right: -30px; bottom: -46px; width: 190px; height: 190px; }
+
+  /* 3장: 공식 이벤트 이미지 (출처 표기) */
+  .official { background: #F4EFE6; }
+  .official .label { position: absolute; top: 78px; left: 0; right: 0; text-align: center;
+                     font-family: "Gaegu", cursive; font-weight: 700; font-size: 54px; color: #2b2b2b; }
+  .official .frame { position: absolute; left: 50%; top: 186px; width: 920px; height: 930px; transform: translateX(-50%);
+                     background: #fff; padding: 22px; border-radius: 10px; box-shadow: 0 14px 40px rgba(0,0,0,.18);
+                     display: flex; align-items: center; justify-content: center; }
+  .official .frame img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; }
+  .official .frame .ph { width: 100%; height: 100%; background: repeating-linear-gradient(45deg, #eee 0 24px, #e3e3e3 24px 48px);
+                         display: flex; align-items: center; justify-content: center; font-size: 40px; color: #888; }
+  .official .tape { top: 160px; z-index: 2; }
+  .official .src { position: absolute; top: 1150px; left: 80px; right: 80px; text-align: center;
+                   font-size: 32px; font-weight: 600; color: #6b6259; }
+  .official .mark { color: rgba(60,50,40,.6); }
+  .official .mark::before, .official .mark::after { border-top-color: rgba(60,50,40,.35); }
+</style>
+</head>
+<body>
+<script>
+// render.py가 아래 null 자리에 실제 데이터를 넣는다. 파일을 그대로 열면 예시 데이터로 미리보기.
+const POST_DATA = /*__POST_DATA__*/null;
+
+const SAMPLE = {
+  render: false,
+  handle: "your_account",
+  photo: null,
+  official: { image: null, source: "○○치킨 공식 홈페이지 (예시)" },
+  variant: { tape: "#F7A8B8", tilt: -1.2, sticker: "bunny" },
+  post: {
+    title_line1: "○○치킨 (예시)",
+    title_line2: "치즈볼 무료 증정",
+    period: "~ 12월 31일",
+    highlight: "○○치킨 전 메뉴 주문 시 치즈볼 무료?!",
+    bullets: ["○○치킨 앱/웹 주문 시 치즈볼 5알 증정", "포장·배달 주문 모두 가능"],
+    warning: "주문할 때 쿠폰 적용 필수",
+  },
+};
+
+const D = POST_DATA || SAMPLE;
+if (D.render) document.body.classList.add("render");
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+function background() {
+  const bg = el("div", "bg");
+  if (D.photo) bg.style.backgroundImage = `url("${D.photo}")`;
+  else bg.classList.add("empty");
+  return bg;
+}
+function watermark() { return el("div", "mark", D.handle); }
+
+const STICKERS = {
+  bunny: `<svg viewBox="0 0 200 200"><g stroke="#3b3b3b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M70 92 C58 40 66 14 80 16 C94 18 92 52 90 88" fill="#fff"/>
+    <path d="M112 88 C112 50 116 16 131 18 C146 21 142 52 128 94" fill="#fff"/>
+    <path d="M40 140 C36 100 70 82 100 82 C134 82 166 100 160 142 C156 172 126 184 100 184 C72 184 44 172 40 140 Z" fill="#fff"/></g>
+    <circle cx="80" cy="132" r="6" fill="#3b3b3b"/><circle cx="122" cy="132" r="6" fill="#3b3b3b"/>
+    <ellipse cx="66" cy="150" rx="11" ry="7" fill="#FFB3C1"/><ellipse cx="136" cy="150" rx="11" ry="7" fill="#FFB3C1"/>
+    <path d="M94 146 Q101 153 108 146" stroke="#3b3b3b" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`,
+  cat: `<svg viewBox="0 0 200 200"><g stroke="#3b3b3b" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M42 150 C34 112 44 70 56 50 L80 78 C94 74 108 74 122 78 L146 50 C158 70 168 112 160 150 C152 178 124 186 101 186 C78 186 50 178 42 150 Z" fill="#FFE2B8"/></g>
+    <circle cx="80" cy="128" r="6" fill="#3b3b3b"/><circle cx="122" cy="128" r="6" fill="#3b3b3b"/>
+    <path d="M92 146 Q101 154 110 146" stroke="#3b3b3b" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <ellipse cx="64" cy="146" rx="10" ry="6" fill="#FFB3C1"/><ellipse cx="138" cy="146" rx="10" ry="6" fill="#FFB3C1"/></svg>`,
+  star: `<svg viewBox="0 0 200 200"><path d="M100 22 L122 76 L180 80 L135 117 L150 174 L100 142 L50 174 L65 117 L20 80 L78 76 Z"
+    fill="#FFD84D" stroke="#3b3b3b" stroke-width="6" stroke-linejoin="round"/>
+    <circle cx="84" cy="104" r="6" fill="#3b3b3b"/><circle cx="116" cy="104" r="6" fill="#3b3b3b"/>
+    <path d="M90 122 Q100 130 110 122" stroke="#3b3b3b" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`,
+};
+
+const P = D.post;
+
+// 1장
+const cover = el("section", "card cover");
+const h1 = el("h1");
+h1.append(el("span", "", P.title_line1), el("span", "", P.title_line2));
+cover.append(background(), el("div", "shade"), h1, watermark());
+document.body.append(cover);
+
+// 2장
+const slide = el("section", "card memo-slide");
+const memo = el("div", "memo");
+memo.style.transform = `translate(-50%, -52%) rotate(${D.variant.tilt}deg)`;
+const tape = el("div", "tape");
+tape.style.backgroundColor = D.variant.tape;
+memo.append(tape, el("p", "period", `⏰ ${P.period}`));
+const hl = el("p");
+hl.append(el("mark", "", P.highlight));
+memo.append(hl);
+P.bullets.forEach(b => memo.append(el("p", "", `✔️ ${b}`)));
+if (P.warning) memo.append(el("p", "warn", `⚠️ ${P.warning}`));
+memo.append(el("p", "follow", "🔔 팔로우하고 할인정보 빠르게 받아보세요!"));
+const st = el("div", "sticker");
+st.innerHTML = STICKERS[D.variant.sticker] || STICKERS.bunny;
+memo.append(st);
+slide.append(background(), memo, watermark());
+document.body.append(slide);
+
+// 3장 (공식 이미지를 가져온 경우에만)
+if (D.official) {
+  const o = el("section", "card official");
+  const frame = el("div", "frame");
+  if (D.official.image) {
+    const img = el("img");
+    img.src = D.official.image;
+    frame.append(img);
+  } else {
+    frame.append(el("div", "ph", "공식 이벤트 이미지 자리"));
+  }
+  const tape3 = el("div", "tape");
+  tape3.style.backgroundColor = D.variant.tape;
+  o.append(el("div", "label", "📌 공식 이벤트 이미지"), tape3, frame,
+           el("div", "src", `출처: ${D.official.source}`), watermark());
+  document.body.append(o);
+}
+</script>
+</body>
+</html>
